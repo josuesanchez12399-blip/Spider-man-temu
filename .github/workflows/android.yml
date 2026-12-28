@@ -1,0 +1,64 @@
+name: Crear APK Android
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "spider-man_horizonte_graficos_movil.zip"
+      - ".github/workflows/android.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar proyecto
+        uses: actions/checkout@v4
+
+      - name: Preparar Java y Android
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Preparar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Extraer juego
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          mkdir juego
+          unzip -q spider-man_horizonte_graficos_movil.zip -d juego
+
+      - name: Instalar Capacitor
+        working-directory: juego
+        run: |
+          npm install --legacy-peer-deps
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 --legacy-peer-deps
+
+      - name: Configurar Android
+        working-directory: juego
+        run: |
+          echo '{"appId":"com.spiderman.horizonte","appName":"Spider-Man Horizonte","webDir":"dist"}' > capacitor.config.json
+          npx cap add android
+
+      - name: Construir juego
+        working-directory: juego
+        run: |
+          npm run build
+          npx cap sync android
+
+      - name: Crear APK
+        working-directory: juego/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Guardar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Spider-Man-Horizonte-APK
+          path: juego/android/app/build/outputs/apk/debug/app-debug.apk
